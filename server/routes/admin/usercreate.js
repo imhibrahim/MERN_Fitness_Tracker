@@ -3,7 +3,8 @@ const bcrypt=require("bcryptjs")
 const express=require("express");
 const router=express.Router();
 const nodemailer = require("nodemailer");
-
+const jwt = require("jsonwebtoken");
+const verifyToken = require("../../middleware/auth");
 
 router.post("/user", async (req, res) => {
     try {
@@ -47,10 +48,22 @@ router.post("/login", async (req, res) => {
         if (!isMatch) {
             return res.status(400).json({message: "Invalid Password"});
         }
+    const token = jwt.sign(
+    {
+        id: user._id,
+        email: user.email,
+        role: user.role
+    },
+    process.env.JWT_SECRET,
+    {
+        expiresIn: process.env.JWT_EXPIRES_IN || "1d"
+    }
+);
 
         // Login Successfully
         res.status(200).json({
             message: "Login Successfully",
+            token: token,
             user: {
                 id: user._id,
                 name: user.name,
@@ -132,9 +145,8 @@ router.post("/verify", async (req, res) => {
             return res.status(400).json({message: "Invalid OTP"});}
 
             const resetToken = require("crypto").randomBytes(32).toString("hex");
-
-user.resetToken = await bcrypt.hash(resetToken, 10);
-user.resetTokenExpiry = Date.now() + 5 * 60 * 1000;
+            user.resetToken = await bcrypt.hash(resetToken, 10);
+            user.resetTokenExpiry = Date.now() + 5 * 60 * 1000;
         // Clear OTP after successful verification
         user.resetOtp = null;
         user.resetOtpExpiry = null;
@@ -165,7 +177,7 @@ router.post("/password", async (req, res) => {
             return res.status(400).json({message: "Reset token expired"});}
         // Verify Token
         const isMatch = await bcrypt.compare(resetToken,user.resetToken);
-
+ 
         if (!isMatch) {
             return res.status(400).json({message: "Invalid reset token"});}
 
@@ -180,6 +192,51 @@ router.post("/password", async (req, res) => {
     } catch (error) {res.status(500).json({message: error.message});}
 });
 
+
+router.get("/profile", verifyToken, async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).select("-password -resetOtp -resetToken");
+
+        if (!user) {
+            return res.status(404).json({message: "User Not Found"});}
+        res.status(200).json({
+            message: "Profile Fetch Successfully",
+            user
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
+});
+
+
+
+router.put("/update-profile", verifyToken, async (req, res) => {
+    try {
+        const { name, age, gender, height, weight, profileImage } = req.body;
+        const updatedUser = await User.findByIdAndUpdate(
+            req.user.id, {name,age,gender,height,weight,profileImage},
+            {new: true,runValidators: true}).select("-password -resetOtp -resetToken");
+
+        if (!updatedUser) {
+            return res.status(404).json({
+                message: "User Not Found"
+            });
+        }
+
+        res.status(200).json({
+            message: "Profile Updated Successfully",
+            user: updatedUser
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
+});
 
 
 

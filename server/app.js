@@ -17,6 +17,8 @@ app.use("/user",User)
 app.use("/password",User) 
 app.use("/otp",User) 
 app.use("/reset",User) 
+app.use("/user",User) 
+app.use("/user",User) 
 
 
 
