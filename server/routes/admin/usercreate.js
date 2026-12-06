@@ -34,7 +34,6 @@ router.post("/user", async (req, res) => {
     }
 });
 
-
 router.post("/login", async (req, res) => {
     try {
         const { email, password } = req.body;
@@ -46,12 +45,11 @@ router.post("/login", async (req, res) => {
         // Compare password
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
-            return res.status(400).json({message: "Invalid Password"});
-        }
+            return res.status(400).json({message: "Invalid Password"});}
     const token = jwt.sign(
     {
         id: user._id,
-        email: user.email,
+        email: user.email,  
         role: user.role
     },
     process.env.JWT_SECRET,
